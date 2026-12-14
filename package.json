@@ -1,0 +1,13 @@
+{
+  "name": "shorts-radar",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Descobre quais Shorts estao estourando em cada pais, sem chave de API.",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}

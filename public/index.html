@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Shorts Radar</title>
+<style>
+  :root {
+    --bg: #08090b;
+    --bg-soft: #0f1114;
+    --line: #1d2126;
+    --line-2: #2a2f36;
+    --text: #eceef1;
+    --dim: #8b939d;
+    --dim-2: #5f666f;
+    --hot: #ff4d3d;
+    --hot-soft: #ff8a5c;
+    --radius: 14px;
+    --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(900px 500px at 12% -10%, rgba(255,77,61,.10), transparent 70%),
+      radial-gradient(700px 400px at 92% 0%, rgba(80,130,255,.07), transparent 70%);
+    z-index: 0;
+  }
+
+  .wrap { position: relative; z-index: 1; max-width: 1500px; margin: 0 auto; padding: 0 20px 90px; }
+
+  /* ── header ───────────────────────────────────────────── */
+
+  header {
+    display: flex; align-items: center; gap: 14px;
+    padding: 26px 0 18px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .mark {
+    width: 26px; height: 34px; border-radius: 7px;
+    background: linear-gradient(160deg, var(--hot-soft), var(--hot));
+    box-shadow: 0 0 24px rgba(255,77,61,.35);
+    position: relative; flex: none;
+  }
+  .mark::after {
+    content: ""; position: absolute; inset: 8px 8px auto; height: 12px;
+    border-radius: 3px; background: rgba(0,0,0,.72);
+  }
+
+  .title { display: flex; flex-direction: column; gap: 2px; }
+  .title h1 {
+    margin: 0; font-size: 17px; letter-spacing: .16em; font-weight: 700; text-transform: uppercase;
+  }
+  .title span { font-size: 11.5px; color: var(--dim-2); letter-spacing: .02em; }
+
+  .spacer { flex: 1; }
+
+  .stat {
+    font-family: var(--mono); font-size: 11.5px; color: var(--dim);
+    display: flex; align-items: center; gap: 8px; white-space: nowrap;
+  }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: #38d47a; box-shadow: 0 0 10px #38d47a; }
+  .dot.busy { background: #f0b429; box-shadow: 0 0 10px #f0b429; animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+
+  /* ── regions ──────────────────────────────────────────── */
+
+  .regions {
+    display: flex; gap: 8px; overflow-x: auto; padding: 16px 0 14px;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .regions::-webkit-scrollbar { display: none; }
+
+  .chip {
+    flex: none; display: inline-flex; align-items: center; gap: 7px;
+    padding: 8px 13px; border-radius: 999px;
+    border: 1px solid var(--line-2); background: var(--bg-soft);
+    color: var(--dim); font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: all .16s ease; white-space: nowrap;
+  }
+  .chip:hover { border-color: #3a4149; color: var(--text); transform: translateY(-1px); }
+  .chip[aria-pressed="true"] {
+    background: var(--text); color: #06070a; border-color: var(--text); font-weight: 650;
+  }
+  .chip .fl { font-size: 14px; line-height: 1; }
+
+  /* ── controls ─────────────────────────────────────────── */
+
+  .controls {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 4px 0 22px;
+  }
+
+  .seg {
+    display: inline-flex; background: var(--bg-soft); border: 1px solid var(--line);
+    border-radius: 10px; padding: 3px; gap: 2px;
+  }
+  .seg button {
+    border: 0; background: transparent; color: var(--dim);
+    font: inherit; font-size: 12.5px; font-weight: 550;
+    padding: 7px 13px; border-radius: 7px; cursor: pointer; transition: all .14s ease;
+  }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-pressed="true"] { background: #242a31; color: var(--text); box-shadow: 0 1px 0 rgba(255,255,255,.05) inset; }
+  .seg.win button { padding: 7px 10px; font-family: var(--mono); font-size: 11.5px; letter-spacing: .02em; }
+  .seg.win button[aria-pressed="true"] { color: var(--hot-soft); }
+
+  .search {
+    flex: 1; min-width: 170px; max-width: 320px;
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 13px; border-radius: 10px;
+    background: var(--bg-soft); border: 1px solid var(--line);
+    transition: border-color .14s ease;
+  }
+  .search:focus-within { border-color: var(--line-2); }
+  .search input {
+    border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px;
+    outline: none; width: 100%;
+  }
+  .search input::placeholder { color: var(--dim-2); }
+
+  .btn {
+    border: 1px solid var(--line); background: var(--bg-soft); color: var(--dim);
+    font: inherit; font-size: 12.5px; font-weight: 550;
+    padding: 9px 14px; border-radius: 10px; cursor: pointer; transition: all .14s ease;
+    display: inline-flex; align-items: center; gap: 7px;
+  }
+  .btn:hover { color: var(--text); border-color: var(--line-2); }
+  .btn:active { transform: translateY(1px); }
+  .btn.accent { border-color: rgba(255,77,61,.4); color: var(--hot-soft); }
+  .btn.accent:hover { background: rgba(255,77,61,.09); }
+
+  /* ── grid ─────────────────────────────────────────────── */
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 14px;
+  }
+
+  .card {
+    position: relative; display: block; border-radius: var(--radius);
+    overflow: hidden; background: #111417; border: 1px solid var(--line);
+    aspect-ratio: 9 / 16; cursor: pointer; text-decoration: none; color: inherit;
+    transition: transform .18s cubic-bezier(.2,.7,.3,1), border-color .18s ease, box-shadow .18s ease;
+  }
+  .card:hover {
+    transform: translateY(-4px);
+    border-color: #3b434c;
+    box-shadow: 0 18px 40px -18px rgba(0,0,0,.9), 0 0 0 1px rgba(255,77,61,.18);
+  }
+
+  .card img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    background: #0c0e11; transition: transform .35s cubic-bezier(.2,.7,.3,1), filter .25s ease;
+  }
+  .card:hover img { transform: scale(1.045); filter: brightness(1.06); }
+
+  .shade {
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,.42) 0%, transparent 26%, transparent 44%, rgba(0,0,0,.86) 100%);
+    pointer-events: none;
+  }
+
+  .rank {
+    position: absolute; top: 9px; left: 10px;
+    font-family: var(--mono); font-size: 11px; font-weight: 700; color: rgba(255,255,255,.9);
+    text-shadow: 0 1px 6px rgba(0,0,0,.9); letter-spacing: .02em;
+  }
+  .rank.top { color: var(--hot-soft); }
+
+  .new-pill {
+    position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+    font-size: 9.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
+    padding: 4px 7px; border-radius: 6px;
+    background: rgba(255,77,61,.94); color: #fff; box-shadow: 0 2px 10px rgba(255,77,61,.4);
+  }
+
+  .chan {
+    font-size: 10.5px; color: rgba(255,255,255,.55); font-weight: 500;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .meta {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    padding: 10px 11px 11px; display: flex; flex-direction: column; gap: 5px;
+  }
+
+  .stats {
+    display: flex; align-items: center; gap: 7px; flex-wrap: wrap; row-gap: 2px;
+    font-family: var(--mono); font-size: 11.5px; color: #fff; letter-spacing: .01em;
+  }
+  .stats b { font-weight: 700; }
+  .stats .sep { color: rgba(255,255,255,.35); }
+  .stats .age { color: rgba(255,255,255,.62); }
+  .stats .vel { color: var(--hot-soft); font-weight: 700; }
+
+  .card-title {
+    margin: 0; font-size: 12.5px; line-height: 1.32; font-weight: 500;
+    color: rgba(255,255,255,.88);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    text-shadow: 0 1px 8px rgba(0,0,0,.8);
+  }
+
+  .copy {
+    position: absolute; top: 8px; right: 8px; width: 28px; height: 28px;
+    border-radius: 8px; border: 1px solid rgba(255,255,255,.22);
+    background: rgba(10,12,15,.72); backdrop-filter: blur(6px);
+    color: #fff; display: grid; place-items: center; cursor: pointer;
+    opacity: 0; transform: scale(.9); transition: all .16s ease;
+    font-size: 12px;
+  }
+  .card:hover .copy { opacity: 1; transform: scale(1); }
+  .copy:hover { background: rgba(255,77,61,.9); border-color: transparent; }
+  .copy.done { background: #38d47a; border-color: transparent; color: #04120a; }
+
+  /* ── skeletons / states ───────────────────────────────── */
+
+  .skel { position: relative; overflow: hidden; border-radius: var(--radius); aspect-ratio: 9/16; background: #101316; border: 1px solid var(--line); }
+  .skel::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.045) 45%, transparent 70%);
+    animation: sweep 1.4s infinite;
+  }
+  @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+  .empty {
+    grid-column: 1 / -1; text-align: center; padding: 70px 20px;
+    color: var(--dim-2); font-size: 13.5px;
+  }
+  .empty strong { display: block; color: var(--dim); font-size: 15px; margin-bottom: 6px; font-weight: 600; }
+
+  footer {
+    margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
+    font-size: 11.5px; color: var(--dim-2); display: flex; gap: 16px; flex-wrap: wrap;
+  }
+  footer code { font-family: var(--mono); color: var(--dim); }
+
+  @media (max-width: 640px) {
+    .wrap { padding: 0 12px 70px; }
+    header { padding: 18px 0 14px; }
+    .stat .label { display: none; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
+    .search { max-width: none; order: 5; flex-basis: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="mark"></div>
+    <div class="title">
+      <h1>Shorts Radar</h1>
+      <span>o que está estourando agora, por país — antes de saturar</span>
+    </div>
+    <div class="spacer"></div>
+    <div class="stat">
+      <span class="dot" id="dot"></span>
+      <span id="stat">carregando…</span>
+    </div>
+  </header>
+
+  <nav class="regions" id="regions" aria-label="Países"></nav>
+
+  <div class="controls">
+    <div class="seg" id="sort" role="group" aria-label="Ordenar">
+      <button data-sort="hot" aria-pressed="true">Em alta</button>
+      <button data-sort="views" aria-pressed="false">Mais vistos</button>
+      <button data-sort="new" aria-pressed="false">Mais novos</button>
+    </div>
+
+    <div class="seg win" id="win" role="group" aria-label="Janela de tempo">
+      <button data-win="48" aria-pressed="true">48h</button>
+      <button data-win="168" aria-pressed="false">7d</button>
+      <button data-win="720" aria-pressed="false">30d</button>
+      <button data-win="0" aria-pressed="false">tudo</button>
+    </div>
+
+    <div class="search">
+      <span style="color:var(--dim-2);font-size:12px">⌕</span>
+      <input id="q" type="search" placeholder="filtrar por palavra, hashtag, tema…" autocomplete="off" />
+    </div>
+
+    <button class="btn" id="refresh">↻ atualizar</button>
+    <button class="btn accent" id="copyAll">copiar todos os links</button>
+  </div>
+
+  <main class="grid" id="grid" aria-live="polite"></main>
+
+  <footer>
+    <span>fonte: descoberta pública do YouTube · sem chave de API · cache de 8 min</span>
+    <span>servido por <code>server.mjs</code></span>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const grid = $("grid");
+  const regionsEl = $("regions");
+  const statEl = $("stat");
+  const dotEl = $("dot");
+
+  const state = {
+    region: localStorage.getItem("sr.region") || "BR",
+    sort: localStorage.getItem("sr.sort") || "hot",
+    win: localStorage.getItem("sr.win") || "48",
+    query: "",
+    items: [],
+    loadedAt: 0,
+    regions: [],
+  };
+
+  const nf = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
+
+  function fmtViews(n) {
+    if (!n || n < 0) return "0";
+    return nf.format(n).replace("mil", "mil").replace("mi", "mi");
+  }
+
+  function fmtAge(h) {
+    if (h == null) return "—";
+    if (h < 1) return Math.max(1, Math.round(h * 60)) + "min";
+    if (h < 24) return Math.round(h) + "h";
+    const d = h / 24;
+    if (d < 7) return Math.round(d) + "d";
+    if (d < 30) return Math.round(d / 7) + "sem";
+    if (d < 365) return Math.round(d / 30) + "mês";
+    return Math.round(d / 365) + "a";
+  }
+
+  function skeletons(n = 12) {
+    grid.innerHTML = "";
+    for (let i = 0; i < n; i++) {
+      const d = document.createElement("div");
+      d.className = "skel";
+      grid.appendChild(d);
+    }
+  }
+
+  function busy(on) {
+    dotEl.classList.toggle("busy", on);
+  }
+
+  function renderRegions() {
+    regionsEl.innerHTML = "";
+    for (const r of state.regions) {
+      const b = document.createElement("button");
+      b.className = "chip";
+      b.setAttribute("aria-pressed", String(r.code === state.region));
+      b.innerHTML = `<span class="fl">${r.flag}</span>${r.name}`;
+      b.onclick = () => {
+        if (state.region === r.code) return;
+        state.region = r.code;
+        localStorage.setItem("sr.region", r.code);
+        renderRegions();
+        load();
+      };
+      regionsEl.appendChild(b);
+    }
+  }
+
+  function visible() {
+    const q = state.query.trim().toLowerCase();
+    if (!q) return state.items;
+    return state.items.filter((i) => i.title.toLowerCase().includes(q));
+  }
+
+  function card(item, index) {
+    const a = document.createElement("a");
+    a.className = "card";
+    a.href = item.url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+
+    const vel = item.ageHours && item.ageHours > 0
+      ? `${fmtViews(Math.round(item.views / Math.max(item.ageHours, 1)))}/h`
+      : null;
+
+    a.innerHTML = `
+      <img loading="lazy" decoding="async" src="${item.thumb}" alt=""
+           onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${item.id}/oardefault.jpg';">
+      <div class="shade"></div>
+      <div class="rank ${index < 3 ? "top" : ""}">#${index + 1}</div>
+      ${item.fresh ? '<div class="new-pill">novo</div>' : ""}
+      <button class="copy" title="copiar link" data-copy="${item.url}">⧉</button>
+      <div class="meta">
+        ${item.channel ? `<div class="chan">${escapeHtml(item.channel)}</div>` : ""}
+        <p class="card-title">${escapeHtml(item.title)}</p>
+        <div class="stats">
+          <b>${fmtViews(item.views)}</b>
+          <span class="sep">·</span>
+          <span class="age">${fmtAge(item.ageHours)}</span>
+          ${vel ? `<span class="sep">·</span><span class="vel">${vel}</span>` : ""}
+        </div>
+      </div>
+    `;
+
+    const copy = a.querySelector(".copy");
+    copy.addEventListener("click", async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      await navigator.clipboard.writeText(item.url);
+      copy.classList.add("done");
+      copy.textContent = "✓";
+      setTimeout(() => { copy.classList.remove("done"); copy.textContent = "⧉"; }, 1100);
+    });
+
+    return a;
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function render() {
+    const list = visible();
+    grid.innerHTML = "";
+
+    if (!list.length) {
+      const d = document.createElement("div");
+      d.className = "empty";
+      d.innerHTML = state.query
+        ? `<strong>nada com “${escapeHtml(state.query)}”</strong>tente outra palavra ou limpe o filtro.`
+        : `<strong>nenhum short nesse recorte</strong>amplie a janela de tempo ou atualize.`;
+      grid.appendChild(d);
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    list.forEach((item, i) => frag.appendChild(card(item, i)));
+    grid.appendChild(frag);
+  }
+
+  function updateStat() {
+    const r = state.regions.find((x) => x.code === state.region);
+    const time = state.loadedAt
+      ? new Date(state.loadedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+      : "—";
+    statEl.textContent = `${r ? r.flag + " " + r.name : state.region} · ${state.items.length} shorts · ${time}`;
+  }
+
+  async function load() {
+    busy(true);
+    skeletons();
+    try {
+      const qs = new URLSearchParams({ region: state.region, sort: state.sort });
+      if (Number(state.win) > 0) qs.set("maxAge", state.win);
+      const res = await fetch(`/api/shorts?${qs}`);
+      if (!res.ok) throw new Error("falha na busca");
+      const data = await res.json();
+      state.items = data.items;
+      state.loadedAt = Date.now();
+      render();
+      updateStat();
+      dotEl.classList.remove("busy");
+      dotEl.style.background = "#38d47a";
+      dotEl.style.boxShadow = "0 0 10px #38d47a";
+    } catch (err) {
+      grid.innerHTML = `<div class="empty"><strong>não consegui buscar agora</strong>${escapeHtml(String(err.message || err))}<br><br>tente atualizar em alguns segundos.</div>`;
+      dotEl.classList.remove("busy");
+      dotEl.style.background = "#ff4d3d";
+      dotEl.style.boxShadow = "0 0 10px #ff4d3d";
+      statEl.textContent = "offline";
+    } finally {
+      busy(false);
+    }
+  }
+
+  // ── controls ────────────────────────────────────────────
+
+  $("sort").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-sort]");
+    if (!b) return;
+    state.sort = b.dataset.sort;
+    localStorage.setItem("sr.sort", state.sort);
+    for (const btn of $("sort").querySelectorAll("button")) {
+      btn.setAttribute("aria-pressed", String(btn === b));
+    }
+    load();
+  });
+
+  $("win").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-win]");
+    if (!b) return;
+    state.win = b.dataset.win;
+    localStorage.setItem("sr.win", state.win);
+    for (const btn of $("win").querySelectorAll("button")) {
+      btn.setAttribute("aria-pressed", String(btn === b));
+    }
+    load();
+  });
+
+  $("q").addEventListener("input", (e) => {
+    state.query = e.target.value;
+    render();
+  });
+
+  $("refresh").addEventListener("click", () => load());
+
+  $("copyAll").addEventListener("click", async () => {
+    const links = visible().map((i) => i.url).join("\n");
+    if (!links) return;
+    await navigator.clipboard.writeText(links);
+    const b = $("copyAll");
+    const old = b.textContent;
+    b.textContent = "✓ copiado";
+    setTimeout(() => { b.textContent = old; }, 1300);
+  });
+
+  // ── boot ────────────────────────────────────────────────
+
+  async function boot() {
+    for (const btn of $("sort").querySelectorAll("button")) {
+      btn.setAttribute("aria-pressed", String(btn.dataset.sort === state.sort));
+    }
+    for (const btn of $("win").querySelectorAll("button")) {
+      btn.setAttribute("aria-pressed", String(btn.dataset.win === state.win));
+    }
+
+    try {
+      const res = await fetch("/api/regions");
+      const data = await res.json();
+      state.regions = data.regions;
+      if (!state.regions.some((r) => r.code === state.region)) state.region = "BR";
+      renderRegions();
+    } catch {
+      state.regions = [{ code: "BR", name: "Brasil", flag: "🇧🇷" }];
+      renderRegions();
+    }
+
+    load();
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>
